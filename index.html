@@ -12,9 +12,9 @@
         .grid { display: flex; gap: 20px; flex-wrap: wrap; }
         .panel { flex: 1; min-width: 300px; padding: 20px; background: #ecf0f1; border-radius: 8px; }
         label { font-weight: bold; display: block; margin-top: 15px; font-size: 0.9em; }
-        input[type=range] { width: 100%; margin-top: 5px; }
-        .output-box { text-align: center; padding: 15px; background: #fff; border-radius: 8px; margin-top: 10px; border: 2px solid #bdc3c7; }
-        .conc-result { font-size: 1.8em; font-weight: bold; }
+        input[type=range], select { width: 100%; margin-top: 5px; padding: 8px; border-radius: 4px; border: 1px solid #ccc; font-size: 1em; }
+        .output-box { text-align: center; padding: 25px; background: #fff; border-radius: 8px; margin-top: 15px; border: 2px solid #bdc3c7; }
+        .conc-result { font-size: 2.5em; font-weight: bold; margin: 10px 0; }
         .safe { color: #27ae60 !important; }
         .danger { color: #e74c3c !important; }
         table { width: 100%; border-collapse: collapse; margin-top: 20px; background: #fff; table-layout: fixed; }
@@ -49,31 +49,29 @@
 
             <label>VOC Generation Rate (mg/hr): <span id="gen-val">600</span></label>
             <input type="range" id="generation" min="100" max="2000" value="600" oninput="runModel()">
+
+            <label>Select Engineering Intervention:</label>
+            <select id="intervention" onchange="runModel()">
+                <option value="base">Baseline (Do Nothing)</option>
+                <option value="alt1">Alt 1: Upgrade Exhaust Fan (+200 m³/hr)</option>
+                <option value="alt2">Alt 2: Local Carbon Scrubbers (k = 3.0 hr⁻¹)</option>
+            </select>
         </div>
 
         <div class="panel">
-            <h3>Concentration Outputs</h3>
-            <p style="font-size: 0.9em; margin-top: 0;"><strong>Safety Threshold:</strong> < 3.00 mg/m³</p>
+            <h3>Concentration Output</h3>
+            <p style="font-size: 0.9em; margin-top: 0; text-align: center;"><strong>Target Safety Threshold:</strong> < 3.00 mg/m³</p>
             
-            <div class="output-box" style="padding: 10px;">
-                <div style="font-size: 0.85em; color: #7f8c8d; text-transform: uppercase;">Baseline (Do Nothing)</div>
-                <div id="base-result" class="conc-result danger">0.00 mg/m³</div>
-            </div>
-            <div class="grid" style="gap: 10px;">
-                <div class="output-box" style="flex: 1; margin-top: 10px; padding: 10px;">
-                    <div style="font-size: 0.85em; color: #7f8c8d; text-transform: uppercase;">Alt 1: Exhaust Fan</div>
-                    <div id="alt1-result" class="conc-result">0.00 mg/m³</div>
-                </div>
-                <div class="output-box" style="flex: 1; margin-top: 10px; padding: 10px;">
-                    <div style="font-size: 0.85em; color: #7f8c8d; text-transform: uppercase;">Alt 2: Scrubbers</div>
-                    <div id="alt2-result" class="conc-result">0.00 mg/m³</div>
-                </div>
+            <div class="output-box">
+                <div id="scenario-title" style="font-size: 1em; color: #7f8c8d; text-transform: uppercase; font-weight: bold;">Baseline (Do Nothing)</div>
+                <div id="active-result" class="conc-result danger">0.00 mg/m³</div>
+                <div id="status-msg" style="font-weight: bold;">Status: Calculating...</div>
             </div>
         </div>
     </div>
 
     <h3 style="margin-top: 40px;">Weighted MCDA Evaluation Matrix</h3>
-    <p style="font-size: 0.9em; color: #555;">Adjust the weights (1 = Low Importance, 5 = High Importance). Base scores are evaluated on a 1-10 scale.</p>
+    <p style="font-size: 0.9em; color: #555;">Adjust the weights (1 = Low Importance, 5 = High Importance) to see how priorities shift the final engineering recommendation. Base scores are evaluated on a 1-10 scale.</p>
     
     <table>
         <colgroup>
@@ -135,21 +133,49 @@
         let V = parseFloat(document.getElementById('volume').value);
         let Q_base = parseFloat(document.getElementById('ventilation').value);
         let G = parseFloat(document.getElementById('generation').value);
+        let selectedIntervention = document.getElementById('intervention').value;
         
         document.getElementById('vol-val').innerText = V;
         document.getElementById('vent-val').innerText = Q_base;
         document.getElementById('gen-val').innerText = G;
 
-        // Mass Balance
+        // Mass Balance Calculations
         let C_base = G / Q_base;
         let C_alt1 = G / (Q_base + 200);
         let C_alt2 = G / (Q_base + (3.0 * V));
 
-        updateConcUI('base-result', C_base);
-        updateConcUI('alt1-result', C_alt1);
-        updateConcUI('alt2-result', C_alt2);
+        // Update the Main Output Box based on Dropdown
+        let activeC = 0;
+        let titleText = "";
+        
+        if (selectedIntervention === 'base') {
+            activeC = C_base;
+            titleText = "Baseline (Do Nothing)";
+        } else if (selectedIntervention === 'alt1') {
+            activeC = C_alt1;
+            titleText = "Alt 1: Upgraded Exhaust Fan";
+        } else {
+            activeC = C_alt2;
+            titleText = "Alt 2: Local Carbon Scrubbers";
+        }
 
-        // Technical Effectiveness Math
+        document.getElementById('scenario-title').innerText = titleText;
+        let resultEl = document.getElementById('active-result');
+        let statusEl = document.getElementById('status-msg');
+        
+        resultEl.innerText = activeC.toFixed(2) + " mg/m³";
+        
+        if (activeC < 3.0) {
+            resultEl.className = "conc-result safe";
+            statusEl.innerText = "Status: Safe. Below Threshold.";
+            statusEl.className = "safe";
+        } else {
+            resultEl.className = "conc-result danger";
+            statusEl.innerText = "Status: Warning! Exceeds Threshold.";
+            statusEl.className = "danger";
+        }
+
+        // Technical Effectiveness Math for MCDA Matrix (Always calculates both)
         let red_alt1 = ((C_base - C_alt1) / C_base) * 100;
         let red_alt2 = ((C_base - C_alt2) / C_base) * 100;
         
@@ -203,16 +229,7 @@
         }
     }
 
-    function updateConcUI(elementId, value) {
-        let el = document.getElementById(elementId);
-        el.innerText = value.toFixed(2) + " mg/m³";
-        if (value < 3.0) {
-            el.className = "conc-result safe";
-        } else {
-            el.className = "conc-result danger";
-        }
-    }
-
+    // Run once on load
     runModel();
 </script>
 
