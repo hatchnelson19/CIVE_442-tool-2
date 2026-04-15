@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>3D Printing Lab Air Quality Model</title>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; margin: 20px; background-color: #f4f7f6; color: #333; line-height: 1.5; }
+        .container { max-width: 1100px; margin: auto; background: white; padding: 30px; border-radius: 10px; box-shadow: 0 4px 8px rgba(0,0,0,0.1); }
+        h1, h2, h3 { color: #2c3e50; margin-bottom: 5px; }
+        .author { color: #7f8c8d; font-style: italic; margin-top: 0; margin-bottom: 20px; }
+        .grid { display: flex; gap: 20px; flex-wrap: wrap; }
+        .panel { flex: 1; min-width: 300px; padding: 20px; background: #ecf0f1; border-radius: 8px; }
+        label { font-weight: bold; display: block; margin-top: 15px; font-size: 0.9em; }
+        input[type=range] { width: 100%; margin-top: 5px; }
+        .output-box { text-align: center; padding: 15px; background: #fff; border-radius: 8px; margin-top: 10px; border: 2px solid #bdc3c7; }
+        .conc-result { font-size: 1.8em; font-weight: bold; }
+        .safe { color: #27ae60 !important; }
+        .danger { color: #e74c3c !important; }
+        table { width: 100%; border-collapse: collapse; margin-top: 20px; background: #fff; table-layout: fixed; }
+        th, td { padding: 12px; border: 1px solid #bdc3c7; vertical-align: top; }
+        th { background-color: #34495e; color: white; text-align: center; }
+        td.text-left { text-align: left; font-size: 0.9em; }
+        td.center { text-align: center; }
+        .description { background: #e8f4f8; padding: 15px; border-left: 5px solid #3498db; margin-bottom: 20px; }
+        .winner { background-color: #d4edda; font-weight: bold; border: 2px solid #28a745;}
+        .logic-header { font-weight: bold; color: #2980b9; display: block; margin-bottom: 4px; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>Tool 2: 3D Printing Lab Air Quality Model</h1>
+    <p class="author">Designed by Mallory Glenn</p>
+    
+    <div class="description">
+        <h3>Tool Description</h3>
+        <p>This interactive tool evaluates indoor air quality within a multi-user 3D printing laboratory by modeling steady-state Volatile Organic Compound (VOC) concentrations. It utilizes a single-zone mass balance modeling approach, allowing the user to adjust room volume, baseline ventilation, and VOC generation rates. The tool calculates the resulting steady-state concentration and compares a "Do Nothing" baseline against two engineering interventions: upgrading the exhaust fan (+200 m³/hr) or installing local carbon scrubbers (k = 3.0 hr⁻¹). To support robust decision-making, the outputs feed directly into a weighted Multi-Criteria Decision Analysis (MCDA) matrix, making the trade-offs between quantitative pollutant reduction, financial constraints, and environmental shifting explicitly visible.</p>
+    </div>
+
+    <div class="grid">
+        <div class="panel">
+            <h3>System Inputs (Mass Balance)</h3>
+            <label>Room Volume (m³): <span id="vol-val">150</span></label>
+            <input type="range" id="volume" min="50" max="500" value="150" oninput="runModel()">
+
+            <label>Baseline Ventilation (m³/hr): <span id="vent-val">100</span></label>
+            <input type="range" id="ventilation" min="20" max="500" value="100" oninput="runModel()">
+
+            <label>VOC Generation Rate (mg/hr): <span id="gen-val">600</span></label>
+            <input type="range" id="generation" min="100" max="2000" value="600" oninput="runModel()">
+        </div>
+
+        <div class="panel">
+            <h3>Concentration Outputs</h3>
+            <p style="font-size: 0.9em; margin-top: 0;"><strong>Safety Threshold:</strong> < 3.00 mg/m³</p>
+            
+            <div class="output-box" style="padding: 10px;">
+                <div style="font-size: 0.85em; color: #7f8c8d; text-transform: uppercase;">Baseline (Do Nothing)</div>
+                <div id="base-result" class="conc-result danger">0.00 mg/m³</div>
+            </div>
+            <div class="grid" style="gap: 10px;">
+                <div class="output-box" style="flex: 1; margin-top: 10px; padding: 10px;">
+                    <div style="font-size: 0.85em; color: #7f8c8d; text-transform: uppercase;">Alt 1: Exhaust Fan</div>
+                    <div id="alt1-result" class="conc-result">0.00 mg/m³</div>
+                </div>
+                <div class="output-box" style="flex: 1; margin-top: 10px; padding: 10px;">
+                    <div style="font-size: 0.85em; color: #7f8c8d; text-transform: uppercase;">Alt 2: Scrubbers</div>
+                    <div id="alt2-result" class="conc-result">0.00 mg/m³</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <h3 style="margin-top: 40px;">Weighted MCDA Evaluation Matrix</h3>
+    <p style="font-size: 0.9em; color: #555;">Adjust the weights (1 = Low Importance, 5 = High Importance). Base scores are evaluated on a 1-10 scale.</p>
+    
+    <table>
+        <colgroup>
+            <col style="width: 15%;">
+            <col style="width: 8%;">
+            <col style="width: 33%;">
+            <col style="width: 33%;">
+            <col style="width: 11%;">
+        </colgroup>
+        <tr>
+            <th>Dimension</th>
+            <th>Weight</th>
+            <th>Alt 1 Logic (Upgraded Exhaust Fan)</th>
+            <th>Alt 2 Logic (Local Carbon Scrubbers)</th>
+            <th>Scores<br><span style="font-size:0.8em;font-weight:normal;">(Alt 1 | Alt 2)</span></th>
+        </tr>
+        <tr>
+            <td><strong>Technical Effectiveness</strong><br><span style="font-size:0.8em;font-weight:normal;">(Quantitative)</span></td>
+            <td class="center"><input type="range" id="w-tech" min="1" max="5" value="5" oninput="runModel()"><br><strong><span id="w-tech-val">5</span></strong></td>
+            <td class="text-left" id="tech-logic-alt1">Loading...</td>
+            <td class="text-left" id="tech-logic-alt2">Loading...</td>
+            <td class="center"><strong id="score-tech-alt1">0</strong> | <strong id="score-tech-alt2">0</strong></td>
+        </tr>
+        <tr>
+            <td><strong>Cost & Practicality</strong><br><span style="font-size:0.8em;font-weight:normal;">(Qualitative)</span></td>
+            <td class="center"><input type="range" id="w-cost" min="1" max="5" value="3" oninput="runModel()"><br><strong><span id="w-cost-val">3</span></strong></td>
+            <td class="text-left"><span class="logic-header">Constraints & Implementation:</span> Requires high capital investment and time to retrofit building ductwork. No behavior change required from users.</td>
+            <td class="text-left"><span class="logic-header">Constraints & Implementation:</span> Low capital cost (plug-and-play). Requires behavior change (users must turn them on) and ongoing maintenance budget for filter replacements.</td>
+            <td class="center"><strong>4</strong> | <strong>7</strong></td>
+        </tr>
+        <tr>
+            <td><strong>Public Health & Safety</strong><br><span style="font-size:0.8em;font-weight:normal;">(Qualitative)</span></td>
+            <td class="center"><input type="range" id="w-health" min="1" max="5" value="4" oninput="runModel()"><br><strong><span id="w-health-val">4</span></strong></td>
+            <td class="text-left"><span class="logic-header">Exposure & Co-benefits:</span> Dilutes the entire room. However, lab technicians working directly next to the printers remain exposed to high localized concentrations before complete mixing occurs.</td>
+            <td class="text-left"><span class="logic-header">Exposure & Co-benefits:</span> Actively captures emissions at the source, drastically reducing exposure for the most affected people (the techs). Co-benefit: HEPA filters also capture ultrafine plastics.</td>
+            <td class="center"><strong>6</strong> | <strong>9</strong></td>
+        </tr>
+        <tr>
+            <td><strong>Environmental</strong><br><span style="font-size:0.8em;font-weight:normal;">(Qualitative)</span></td>
+            <td class="center"><input type="range" id="w-env" min="1" max="5" value="3" oninput="runModel()"><br><strong><span id="w-env-val">3</span></strong></td>
+            <td class="text-left"><span class="logic-header">Tradeoffs & Shifting:</span> Shifts the air pollution outside. Creates a massive energy penalty by constantly exhausting heated/cooled climate-controlled air out of the building.</td>
+            <td class="text-left"><span class="logic-header">Tradeoffs & Shifting:</span> Highly energy efficient (recirculates conditioned air). However, shifts the air pollution into solid waste, requiring the disposal of saturated, potentially hazardous carbon filters.</td>
+            <td class="center"><strong>2</strong> | <strong>6</strong></td>
+        </tr>
+        <tr style="background-color: #ecf0f1; font-size: 1.1em;">
+            <td colspan="4" style="text-align: right;"><strong>Total Weighted Score:</strong></td>
+            <td class="center" style="padding: 0;">
+                <div style="display: flex; height: 100%;">
+                    <div id="total-alt1" style="flex: 1; padding: 12px; border-right: 1px solid #bdc3c7;">0</div>
+                    <div id="total-alt2" style="flex: 1; padding: 12px;">0</div>
+                </div>
+            </td>
+        </tr>
+    </table>
+</div>
+
+<script>
+    function runModel() {
+        let V = parseFloat(document.getElementById('volume').value);
+        let Q_base = parseFloat(document.getElementById('ventilation').value);
+        let G = parseFloat(document.getElementById('generation').value);
+        
+        document.getElementById('vol-val').innerText = V;
+        document.getElementById('vent-val').innerText = Q_base;
+        document.getElementById('gen-val').innerText = G;
+
+        // Mass Balance
+        let C_base = G / Q_base;
+        let C_alt1 = G / (Q_base + 200);
+        let C_alt2 = G / (Q_base + (3.0 * V));
+
+        updateConcUI('base-result', C_base);
+        updateConcUI('alt1-result', C_alt1);
+        updateConcUI('alt2-result', C_alt2);
+
+        // Technical Effectiveness Math
+        let red_alt1 = ((C_base - C_alt1) / C_base) * 100;
+        let red_alt2 = ((C_base - C_alt2) / C_base) * 100;
+        
+        let tech_score_alt1 = Math.min(10, Math.max(1, Math.round(red_alt1 / 10)));
+        let tech_score_alt2 = Math.min(10, Math.max(1, Math.round(red_alt2 / 10)));
+
+        document.getElementById('score-tech-alt1').innerText = tech_score_alt1;
+        document.getElementById('score-tech-alt2').innerText = tech_score_alt2;
+
+        // Dynamic Technical Logic Text
+        let logic1 = `<span class="logic-header">Reduction & Conditions:</span> Reduces baseline VOCs by ${red_alt1.toFixed(1)}%. `;
+        logic1 += (C_alt1 < 3.0) ? "Under current conditions, this approach <strong>succeeds</strong> in maintaining safe thresholds." : "Under current conditions, this approach <strong>fails</strong> to reach the safety threshold.";
+        document.getElementById('tech-logic-alt1').innerHTML = logic1;
+
+        let logic2 = `<span class="logic-header">Reduction & Conditions:</span> Reduces baseline VOCs by ${red_alt2.toFixed(1)}%. `;
+        logic2 += (C_alt2 < 3.0) ? "Under current conditions, this approach <strong>succeeds</strong> in maintaining safe thresholds." : "Under current conditions, this approach <strong>fails</strong> to reach the safety threshold.";
+        document.getElementById('tech-logic-alt2').innerHTML = logic2;
+
+        // Weights
+        let w_tech = parseInt(document.getElementById('w-tech').value);
+        let w_cost = parseInt(document.getElementById('w-cost').value);
+        let w_health = parseInt(document.getElementById('w-health').value);
+        let w_env = parseInt(document.getElementById('w-env').value);
+
+        document.getElementById('w-tech-val').innerText = w_tech;
+        document.getElementById('w-cost-val').innerText = w_cost;
+        document.getElementById('w-health-val').innerText = w_health;
+        document.getElementById('w-env-val').innerText = w_env;
+
+        // Static scores
+        let cost_alt1 = 4, cost_alt2 = 7;
+        let health_alt1 = 6, health_alt2 = 9;
+        let env_alt1 = 2, env_alt2 = 6;
+
+        // Totals
+        let total_alt1 = (tech_score_alt1 * w_tech) + (cost_alt1 * w_cost) + (health_alt1 * w_health) + (env_alt1 * w_env);
+        let total_alt2 = (tech_score_alt2 * w_tech) + (cost_alt2 * w_cost) + (health_alt2 * w_health) + (env_alt2 * w_env);
+
+        let t1_el = document.getElementById('total-alt1');
+        let t2_el = document.getElementById('total-alt2');
+
+        t1_el.innerHTML = "<strong>" + total_alt1 + "</strong>";
+        t2_el.innerHTML = "<strong>" + total_alt2 + "</strong>";
+
+        t1_el.classList.remove('winner');
+        t2_el.classList.remove('winner');
+        if (total_alt1 > total_alt2) {
+            t1_el.classList.add('winner');
+        } else if (total_alt2 > total_alt1) {
+            t2_el.classList.add('winner');
+        }
+    }
+
+    function updateConcUI(elementId, value) {
+        let el = document.getElementById(elementId);
+        el.innerText = value.toFixed(2) + " mg/m³";
+        if (value < 3.0) {
+            el.className = "conc-result safe";
+        } else {
+            el.className = "conc-result danger";
+        }
+    }
+
+    runModel();
+</script>
+
+</body>
+</html>
